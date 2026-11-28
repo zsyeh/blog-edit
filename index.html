@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <title>eH Blog Edit · 博客管理面板</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script>
+      (() => {
+        try {
+          const param = new URLSearchParams(location.search).get('theme');
+          const saved = localStorage.getItem('eh-blog-edit-theme');
+          const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
+          const theme =
+            param === 'dark' || param === 'light'
+              ? param
+              : saved === 'dark' || saved === 'light'
+                ? saved
+                : prefersDark
+                  ? 'dark'
+                  : 'light';
+          document.documentElement.dataset.theme = theme;
+        } catch (_) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <!-- Auth / Login Screen -->
+    <section id="login-view" class="login-view">
+      <div class="login-card">
+        <div class="login-head">
+          <div class="brand"><span class="brand-e">e</span><span class="brand-h">H</span> <b>Blog Edit</b></div>
+          <button id="login-theme-btn" class="icon-btn" type="button" title="切换明暗主题" aria-label="切换明暗主题">
+            <svg class="icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg class="icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+        </div>
+        <h1>登录博客管理面板</h1>
+        <p class="login-desc">
+          纯前端直连 GitHub API，Token 仅保存在你当前浏览器的 <code>localStorage</code> 中，不会经过任何第三方服务器。
+        </p>
+
+        <form id="login-form" class="login-form">
+          <label class="field">
+            <span>GitHub Personal Access Token</span>
+            <input
+              id="login-token"
+              type="password"
+              autocomplete="off"
+              placeholder="github_pat_... 或 ghp_..."
+              required
+            />
+          </label>
+
+          <details class="advanced-box">
+            <summary>仓库与域名配置（默认已填好）</summary>
+            <div class="advanced-grid">
+              <label class="field">
+                <span>GitHub Owner</span>
+                <input id="login-owner" type="text" value="zsyeh" required />
+              </label>
+              <label class="field">
+                <span>仓库名 Repo</span>
+                <input id="login-repo" type="text" value="zsyeh.github.io" required />
+              </label>
+              <label class="field">
+                <span>分支 Branch</span>
+                <input id="login-branch" type="text" value="main" required />
+              </label>
+              <label class="field">
+                <span>博客站点 URL</span>
+                <input id="login-site" type="url" value="https://blog.ehzsy.site" required />
+              </label>
+            </div>
+          </details>
+
+          <p id="login-error" class="form-error" hidden></p>
+
+          <button id="login-submit" class="btn btn-primary btn-block" type="submit">
+            验证并进入控制台
+          </button>
+        </form>
+
+        <div class="login-help">
+          <p><strong>如何快速创建 Token？</strong></p>
+          <p>
+            前往 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub Fine-grained Tokens ↗</a>，仅选中 <code>zsyeh/zsyeh.github.io</code> 仓库，勾选 <strong>Contents (Read and write)</strong> 和 <strong>Actions (Read-only)</strong> 即可。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Admin Studio -->
+    <div id="studio-view" class="studio" hidden>
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="sidebar-toggle" class="icon-btn mobile-only" type="button" aria-label="切换文章列表">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div class="brand"><span class="brand-e">e</span><span class="brand-h">H</span> <b>Blog Edit</b></div>
+          <a id="deploy-pill" class="deploy-pill" href="https://github.com/zsyeh/zsyeh.github.io/actions" target="_blank" rel="noopener" title="查看 GitHub Actions 构建部署状态">
+            <span class="status-dot"></span>
+            <span id="deploy-text">检查部署状态…</span>
+          </a>
+        </div>
+
+        <div class="topbar-right">
+          <a id="open-blog-link" class="top-link" href="https://blog.ehzsy.site" target="_blank" rel="noopener">查看博客 ↗</a>
+          <button id="settings-btn" class="icon-btn" type="button" title="图床与编辑器设置" aria-label="设置">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+          <button id="theme-btn" class="icon-btn" type="button" title="切换明暗主题" aria-label="切换明暗主题">
+            <svg class="icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg class="icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+          <div class="user-chip">
+            <img id="user-avatar" src="" alt="" />
+            <span id="user-login"></span>
+            <button id="logout-btn" class="logout-btn" type="button" title="退出并清除本地 Token">退出</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <!-- Left Sidebar: Post List -->
+        <aside id="sidebar" class="sidebar">
+          <div class="sidebar-top">
+            <button id="new-post-btn" class="btn btn-primary" type="button">+ 写新文章</button>
+            <button id="refresh-btn" class="icon-btn" type="button" title="从 GitHub 重新拉取文章列表" aria-label="刷新列表">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+            </button>
+          </div>
+
+          <div class="sidebar-search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="list-search" type="search" placeholder="搜索标题 / 分类 / 标签" />
+          </div>
+
+          <div class="status-tabs" role="tablist">
+            <button class="status-tab active" data-filter="all" type="button">全部 <span id="count-all">0</span></button>
+            <button class="status-tab" data-filter="published" type="button">已发布 <span id="count-pub">0</span></button>
+            <button class="status-tab" data-filter="draft" type="button">已下架 <span id="count-draft">0</span></button>
+            <button class="status-tab" data-filter="pinned" type="button">置顶 <span id="count-pin">0</span></button>
+          </div>
+
+          <div id="post-list" class="post-list">
+            <div class="list-loading">正在从 GitHub 加载文章…</div>
+          </div>
+        </aside>
+
+        <!-- Main Editor Pane -->
+        <main class="editor-main">
+          <div class="editor-actionbar">
+            <div class="actionbar-left">
+              <span id="post-status-badge" class="badge badge-pub">已发布</span>
+              <span id="dirty-indicator" class="dirty-dot" hidden>● 未保存</span>
+              <div class="mode-switch" role="group" aria-label="编辑视图模式">
+                <button class="mode-btn" data-mode="edit" type="button">编辑</button>
+                <button class="mode-btn active" data-mode="split" type="button">分屏</button>
+                <button class="mode-btn" data-mode="preview" type="button">预览</button>
+              </div>
+              <button id="meta-toggle-btn" class="btn btn-ghost btn-sm" type="button">隐藏元信息</button>
+            </div>
+
+            <div class="actionbar-right">
+              <a id="view-live-btn" class="btn btn-ghost btn-sm" href="#" target="_blank" rel="noopener" hidden>线上查看 ↗</a>
+              <button id="unpublish-btn" class="btn btn-warn btn-sm" type="button">临时下架</button>
+              <button id="delete-btn" class="btn btn-danger-ghost btn-sm" type="button" hidden>删除</button>
+              <button id="save-btn" class="btn btn-primary btn-sm" type="button">保存并发布</button>
+            </div>
+          </div>
+
+          <!-- Metadata Panel -->
+          <section id="meta-panel" class="meta-panel">
+            <div class="meta-title-row">
+              <input id="field-title" class="title-input" type="text" placeholder="输入文章标题…" />
+            </div>
+
+            <div class="meta-grid">
+              <label class="field">
+                <span>URL Slug</span>
+                <div class="input-with-btn">
+                  <input id="field-slug" type="text" placeholder="my-article-slug" />
+                  <button id="gen-slug-btn" class="btn btn-ghost btn-xs" type="button" title="根据标题生成 Slug">生成</button>
+                </div>
+              </label>
+
+              <label class="field">
+                <span>发布时间</span>
+                <input id="field-date" type="datetime-local" />
+              </label>
+
+              <label class="field field-span-2">
+                <span>摘要（Description）</span>
+                <input id="field-desc" type="text" placeholder="一句话概括文章内容，会展示在首页卡片和 SEO 摘要里…" />
+              </label>
+
+              <div class="field">
+                <span>分类（Categories）</span>
+                <div class="chip-editor" id="cat-editor">
+                  <div id="cat-chips" class="chip-list"></div>
+                  <input id="cat-input" type="text" placeholder="输入分类回车添加…" />
+                </div>
+                <div id="cat-suggestions" class="suggestions"></div>
+              </div>
+
+              <div class="field">
+                <span>标签（Tags）</span>
+                <div class="chip-editor" id="tag-editor">
+                  <div id="tag-chips" class="chip-list"></div>
+                  <input id="tag-input" type="text" placeholder="输入标签回车或逗号添加…" />
+                </div>
+                <div id="tag-suggestions" class="suggestions"></div>
+              </div>
+
+              <label class="field">
+                <span>封面图（Cover，可选）</span>
+                <div class="input-with-btn">
+                  <input id="field-cover" type="text" placeholder="https://blog.ehzsy.site/article-assets/..." />
+                  <button id="upload-cover-btn" class="btn btn-ghost btn-xs" type="button">上传</button>
+                  <input id="cover-file-input" type="file" accept="image/*" hidden />
+                </div>
+              </label>
+
+              <div class="field">
+                <span>状态开关</span>
+                <div class="toggle-row">
+                  <label class="switch-pill">
+                    <input id="field-pinned" type="checkbox" />
+                    <span>首页置顶</span>
+                  </label>
+                  <label class="switch-pill switch-warn">
+                    <input id="field-draft" type="checkbox" />
+                    <span>临时下架（不公开）</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Markdown Formatting Toolbar -->
+          <div class="md-toolbar">
+            <div class="md-tools">
+              <button type="button" data-md="h2" title="二级标题">H2</button>
+              <button type="button" data-md="h3" title="三级标题">H3</button>
+              <button type="button" data-md="bold" title="加粗 (Ctrl+B)"><b>B</b></button>
+              <button type="button" data-md="italic" title="斜体"><i>I</i></button>
+              <button type="button" data-md="code" title="行内代码">&lt;/&gt;</button>
+              <button type="button" data-md="codeblock" title="代码块">```</button>
+              <button type="button" data-md="quote" title="引用">“ ”</button>
+              <button type="button" data-md="link" title="链接 (Ctrl+K)">链接</button>
+              <button id="upload-img-btn" type="button" class="tool-highlight" title="选择图片上传，或直接在编辑器里 Ctrl+V 粘贴截图 / 拖拽图片">
+                上传图片（支持 Ctrl+V 粘贴）
+              </button>
+              <input id="img-file-input" type="file" accept="image/*" multiple hidden />
+            </div>
+            <div class="md-stats">
+              <span id="upload-status" class="upload-status" hidden>上传图片中…</span>
+              <span id="word-stats">0 字 · 1 min</span>
+            </div>
+          </div>
+
+          <!-- Split Editor & Live Preview -->
+          <div id="editor-panes" class="editor-panes mode-split">
+            <div id="editor-dropzone" class="editor-pane">
+              <textarea
+                id="md-textarea"
+                spellcheck="false"
+                placeholder="在这里直接写 Markdown…&#10;&#10;提示：&#10;• 截图后直接 Ctrl+V 粘贴图片，会自动上传到 GitHub 仓库图床并替换链接（跟在 GitHub Issue 里粘贴一样）&#10;• 也支持把本地图片直接拖拽到这里&#10;• Ctrl+S / Cmd+S 快速保存并发布"
+              ></textarea>
+              <div id="drop-overlay" class="drop-overlay" hidden>
+                <div>松开鼠标，自动上传图片到 GitHub 仓库图床</div>
+              </div>
+            </div>
+
+            <div class="preview-pane">
+              <article id="md-preview" class="prose"></article>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal" hidden>
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2>图床与面板设置</h2>
+          <button id="settings-close" class="icon-btn" type="button" aria-label="关闭">×</button>
+        </div>
+        <div class="modal-body">
+          <label class="field">
+            <span>默认署名（author）</span>
+            <input id="set-author" type="text" value="eH" />
+          </label>
+          <label class="field">
+            <span>粘贴图片后的链接格式</span>
+            <select id="set-url-mode">
+              <option value="relative">站内图床路径：/article-assets/uploads/...（推荐，走博客 CDN）</option>
+              <option value="absolute">博客完整链接：https://blog.ehzsy.site/article-assets/uploads/...</option>
+              <option value="raw">GitHub Raw 直链：https://raw.githubusercontent.com/...</option>
+            </select>
+          </label>
+          <p class="modal-hint">
+            无论选哪种格式，图片都会提交到 <code>zsyeh/zsyeh.github.io</code> 仓库的 <code>public/article-assets/uploads/&lt;slug&gt;/</code> 目录，由 GitHub 永久托管；编辑预览时会自动即时渲染，无需等 Actions 构建完成。
+          </p>
+        </div>
+        <div class="modal-foot">
+          <button id="settings-save" class="btn btn-primary" type="button">保存设置</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
